@@ -27,3 +27,8 @@
 .arcade-art .arcade-title span{color:#efdbac}
 .arcade-kicker{margin-bottom:0}
 @media(max-width:520px){.arcade-art{margin-top:0}.arcade-art .arcade-title{font-size:clamp(22px,6.1vw,32px);letter-spacing:0}}
+/* Lift the artwork into the subtitle area while keeping the subtitle readable. */
+.arcade-kicker{position:relative;z-index:3;text-shadow:0 2px 6px #000}
+.arcade-art{margin-top:-28px}
+.arcade-art .arcade-title{top:16%}
+@media(max-width:520px){.arcade-art{margin-top:-24px}.arcade-art .arcade-title{top:18%}}
