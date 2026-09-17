@@ -20,3 +20,10 @@
 .arcade-art{width:calc(100% + 48px);max-width:none;margin-left:-24px;margin-right:-24px;aspect-ratio:740/500}
 .arcade-art img{width:139.459459%;left:-20.27027%;top:-29%}
 @media(max-width:520px){.arcade-title{font-size:clamp(23px,6.7vw,35px);letter-spacing:0}.arcade-art{width:calc(100% + 20px);margin-left:-10px;margin-right:-10px}}
+
+/* Anchor the title to the upper wall of the artwork instead of a separate row. */
+.arcade-art{margin-top:0}
+.arcade-art .arcade-title{position:absolute;z-index:1;top:12%;left:4%;right:4%;margin:0;font-size:clamp(25px,5.8vw,52px);text-align:center;color:#efdbac;text-shadow:2px 2px 0 #503c2d,0 4px 0 #131219,0 0 16px #000;letter-spacing:1px}
+.arcade-art .arcade-title span{color:#efdbac}
+.arcade-kicker{margin-bottom:0}
+@media(max-width:520px){.arcade-art{margin-top:0}.arcade-art .arcade-title{font-size:clamp(22px,6.1vw,32px);letter-spacing:0}}
