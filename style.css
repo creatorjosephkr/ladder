@@ -32,3 +32,7 @@
 .arcade-art{margin-top:-28px}
 .arcade-art .arcade-title{top:16%}
 @media(max-width:520px){.arcade-art{margin-top:-24px}.arcade-art .arcade-title{top:18%}}
+
+.prize-preview{margin:0 0 18px;padding:13px 16px;background:#27271d;border:1px solid #665a34;border-radius:8px;color:#ebd799;font-size:14px;line-height:1.8;overflow-wrap:anywhere}.prize-preview:before{content:'당첨 위치 공개  ·  ';font-weight:800;color:#ffdf81}.coin-unit small{font-size:10px}
+
+.stage-label{top:10px}.stage-label span,.stage-label small{display:block;line-height:1.2}
