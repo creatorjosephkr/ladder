@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),canvas=$('board'),ctx=canvas.getContext('2d');
 const colors=['#edc16c','#93bdf5','#dd92ab','#9bc777','#b19ae4','#73c7c3','#e38e65','#d7da85','#8e9cea','#d888c7','#73b9a0','#dad2bb'];
 let names=['용사 1','용사 2','용사 3','용사 4','용사 5','용사 6'],state='ready',speed=1,elapsed=0,roundIndex=0,total=2,allowDuplicate=false,winners=[],roundWinners=[],actors=[],bridges=[],routes=[],endpoints=[],last=0,muted=false,played=new Set(),audio,musicTimer,musicStep=0;
-const rows=10,top=112,bottom=548,rowY=r=>top+38+r*36;
+const rows=10,top=142,bottom=548,rowY=r=>top+38+r*36;
 const START_INTERVAL = 5;
 let allArrivedAt = null;
 function random(n){const a=new Uint32Array(1),limit=Math.floor(4294967296/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%n}
@@ -14,10 +14,21 @@ $('less').onclick=()=>changeCount(names.length-1);$('more').onclick=()=>changeCo
 // A bridge has one outcome for this round. Crossing swaps two lanes; a
 // retreat keeps both lanes unchanged, preserving distinct final destinations.
 function generate() {
-  bridges = Array.from({length: rows}, (_, row) => ({
-    row, lane: random(names.length - 1), type: row % 3,
-    battleWon: random(2) === 1
-  }));
+  // Alternate disjoint lane pairs by row: neighboring bridges can never
+  // share a junction. Every adjacent pair receives at least three links.
+  bridges = [];
+  for (let lane = 0; lane < names.length - 1; lane++) {
+    const available = Array.from({length: rows / 2}, (_, i) => i * 2 + lane % 2);
+    for (let i = available.length - 1; i > 0; i--) {
+      const j = random(i + 1);
+      [available[i], available[j]] = [available[j], available[i]];
+    }
+    const count = 3 + random(3);
+    available.slice(0, count).forEach((row, index) => {
+      bridges.push({row, lane, type: index % 3, battleWon: random(2) === 1});
+    });
+  }
+  bridges.sort((a, b) => a.row - b.row || a.lane - b.lane);
   routes = []; endpoints = [];
   for (let start = 0; start < names.length; start++) {
     let lane = start;
@@ -26,10 +37,11 @@ function generate() {
       const from = path[path.length - 1];
       path.push({x, y, event, at: from.at + (duration ?? Math.max(.18, Math.hypot(x-from.x, y-from.y)/65))});
     };
-    for (const bridge of bridges) {
-      const y = rowY(bridge.row);
+    for (let row = 0; row < rows; row++) {
+      const y = rowY(row);
       add(laneX(lane), y);
-      if (lane !== bridge.lane && lane !== bridge.lane + 1) continue;
+      const bridge = bridges.find(b => b.row === row && (lane === b.lane || lane === b.lane + 1));
+      if (!bridge) continue;
       const origin = lane;
       const target = lane === bridge.lane ? lane + 1 : lane - 1;
       const middle = (laneX(lane) + laneX(target)) / 2;
@@ -53,7 +65,10 @@ function generate() {
         }
       } else {
         lane = target;
-        add(laneX(lane), y, 'fall');
+        add(laneX(lane), y);
+        // Collapse only after reaching the destination ladder. The fall is
+        // vertical onto its next rung, never an off-bridge sideways arc.
+        add(laneX(lane), y + 18, 'fall', .45);
       }
     }
     add(laneX(lane), bottom);
@@ -100,9 +115,10 @@ function updateActor(actor) {
   const from = path[actor.segment], to = path[actor.segment + 1];
   const progress = Math.max(0, Math.min(1, (actor.travelTime - from.at) / (to.at - from.at)));
   actor.x = from.x + (to.x - from.x) * progress;
-  actor.y = from.y + (to.y - from.y) * progress;
+  const verticalProgress = to.event === 'fall' ? progress * progress : progress;
+  actor.y = from.y + (to.y - from.y) * verticalProgress;
   actor.event = to.event;
-  if (to.event === 'fall') actor.y += Math.sin(progress * Math.PI) * 28;
+  // Positions are the character's feet, on the same geometry as the map.
 }
 
 function advanceSimulation(dt) {
@@ -148,20 +164,20 @@ $('skip').onclick=()=>{if(state!=='running')return;winners=[...roundWinners];rou
 $('again').onclick=()=>{state='ready';$('results').hidden=true;$('ready').hidden=false;$('status').textContent='출발 준비';$('round').textContent='THE MOSSY DUNGEON';$('seed').textContent='5초 간격 출발';generate();announce('새 원정대를 꾸리거나 같은 멤버로 다시 출발하세요.');$('settings').scrollIntoView({behavior:'smooth',block:'center'})};
 $('copy').onclick=async()=>{const text=[`사다리 원정대 · 총 ${total}회 추첨`,...$('winners').children].map(x=>typeof x==='string'?x:x.textContent).join('\n');try{await navigator.clipboard.writeText(text);$('copy').textContent='복사 완료';setTimeout(()=>$('copy').textContent='결과 복사',1600)}catch{announce('복사 권한이 없어요. 결과를 직접 선택해 복사해주세요.')}};
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
-function pixelHero(x,y,color,t,event){x=Math.round(x);y=Math.round(y);const bob=state==='running'?Math.sin(t*12)*2:Math.sin(t*2)*1.5;ctx.save();ctx.translate(x-12,y-25+bob);const p=4;const sprite=['..hhhh..','.hhhhhh.','.hhsssh.','..seses.','..ssss..','.cccccc.','wccccccw','w.cccc.w','..bbbb..','..b..b..','..k..k..'];const palette={h:color,s:'#efc49c',e:'#17212a',c:color,b:'#384657',k:'#b2b9af',w:'#a6b4c1'};sprite.forEach((row,r)=>[...row].forEach((s,c)=>{if(palette[s])rect(c*p,r*p,p,p,palette[s])}));rect(27,22,3,20,'#a3acbc');rect(23,36,11,3,'#d1bb79');if(event==='fight'){rect(34+Math.sin(t*30)*6,16,3,22,'#fff2b4')}ctx.restore()}
+function pixelHero(x,y,color,t,event){x=Math.round(x);y=Math.round(y);ctx.save();ctx.translate(x-16,y-44);const p=4;const sprite=['..hhhh..','.hhhhhh.','.hhsssh.','..seses.','..ssss..','.cccccc.','wccccccw','w.cccc.w','..bbbb..','..b..b..','..k..k..'];const palette={h:color,s:'#efc49c',e:'#17212a',c:color,b:'#384657',k:'#b2b9af',w:'#a6b4c1'};sprite.forEach((row,r)=>[...row].forEach((s,c)=>{if(palette[s])rect(c*p,r*p,p,p,palette[s])}));rect(27,22,3,20,'#a3acbc');rect(23,36,11,3,'#d1bb79');if(event==='fight'){rect(34+Math.sin(t*30)*6,16,3,22,'#fff2b4')}ctx.restore()}
 function slime(x,y,t){const b=Math.sin(t*5)*2;rect(x-15,y-4+b,30,12,'#75a967');rect(x-11,y-10+b,22,8,'#a6d087');rect(x-8,y-3+b,4,4,'#263d36');rect(x+5,y-3+b,4,4,'#263d36');rect(x-4,y+5+b,8,2,'#48694e')}
 function chest(x,y,open){rect(x-18,y,36,22,'#513c2c');rect(x-18,y-4,36,11,open?'#f2c467':'#a57a45');rect(x-18,y+8,36,4,'#d3a65f');rect(x-4,y+5,8,11,'#f7d278');rect(x-18,y+20,36,4,'#26302e');if(open){rect(x-12,y-17,24,10,'#edc573');for(let j=0;j<5;j++)rect(x-20+j*10,y-25-Math.sin(performance.now()/250+j)*8,3,3,'#f6d990')}}
 function draw(t){ctx.clearRect(0,0,1000,660);rect(0,0,1000,660,'#122027');for(let r=0;r<14;r++)for(let c=0;c<17;c++){let x=c*64+(r%2? -32:0),y=r*49;rect(x+2,y+2,60,45,(r+c)%3===0?'#1a2a30':'#17272e');rect(x+5,y+42,54,3,'#142229')}rect(0,0,45,660,'#15272a');rect(955,0,45,660,'#15272a');for(let j=0;j<11;j++){rect(0,j*64,54,12,'#253b39');rect(946,j*64+25,54,12,'#253b39');rect(0,j*64+12,randomVisual(j)*3+12,15,'#34493a');rect(965,j*64,35,10,'#334638')}for(const x of [66,934]){rect(x-4,255,8,26,'#654a35');rect(x-8,240,16,19,'#d8994c');rect(x-4,235+Math.sin(t*9)*3,8,19,'#f3d27d');const g=ctx.createRadialGradient(x,250,5,x,250,85);g.addColorStop(0,'#e3a94820');g.addColorStop(1,'#e3a94800');ctx.fillStyle=g;ctx.fillRect(x-85,165,170,170)}
 for(let i=0;i<names.length;i++){const x=laneX(i);rect(x-7,top,4,bottom-top,'#49594d');rect(x+6,top,4,bottom-top,'#49594d');for(let y=top;y<bottom;y+=16)rect(x-7,y,17,3,'#6a7560');ctx.font='500 14px sans-serif';ctx.textAlign='center';ctx.fillStyle=colors[i];let label=names[i]||`용사 ${i+1}`;if(names.length>8&&label.length>5)label=label.slice(0,5)+'…';ctx.fillText(label,x,83);const winning=state!=='ready'&&endpoints[roundWinners[Math.min(roundIndex,total-1)]]===i;chest(x,570,(state==='done'||actors[roundWinners[roundIndex]]?.arrived)&&winning);}
-for(const b of bridges){let x=laneX(b.lane),x2=laneX(b.lane+1),y=rowY(b.row);rect(x,y-4,x2-x,9,'#544b3e');for(let p=x+3;p<x2;p+=13){rect(p,y-5,10,10,b.type===0?'#a47a54':b.type===1?'#79668d':'#727459')}if(b.type===0){rect((x+x2)/2,y-5,3,10,'#272b29')}else if(b.type===1){rect((x+x2)/2-4,y-6,8,12,'#142229')}else slime((x+x2)/2,y-15,t)}
+for(const b of bridges){let x=laneX(b.lane),x2=laneX(b.lane+1),y=rowY(b.row);rect(x,y,x2-x,10,'#544b3e');for(let p=x+3;p<x2;p+=13){rect(p,y,Math.min(10,x2-p),10,b.type===0?'#a47a54':b.type===1?'#79668d':'#727459')}if(b.type===0){rect((x+x2)/2,y,3,10,'#272b29')}else if(b.type===1){rect((x+x2)/2-4,y,8,10,'#142229')}else slime((x+x2)/2,y-8,t)}
 for (const a of actors) {
   const event = a.event;
-  const x = a.x + (event === 'fight' ? Math.sin(t * 35) * 4 : 0);
+  const x = a.x;
   if (event === 'alternate' || event === 'retreat') {
-    rect(a.x-11, a.y-15, 25, 43, '#caf58a25');
+    rect(a.x-16, a.y-44, 32, 44, '#caf58a25');
   }
   ctx.globalAlpha = state === 'running' && !a.started ? .45 : 1;
-  rect(x-14, a.y+19, 32, 5, '#0c161a80');
+  rect(x-12, a.y, 24, 4, '#0c161a80');
   pixelHero(x, a.y, colors[a.i], a.started && !a.arrived ? t : 0, event);
   ctx.globalAlpha = 1;
   let badge = '';
@@ -175,9 +191,10 @@ for (const a of actors) {
   if (badge) {
     ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
     const width = ctx.measureText(badge).width + 10;
-    rect(x-width/2, a.y-47, width, 18, '#10191fe8');
+    const badgeY = !a.started && state === 'running' ? a.y + 10 : a.y - 65;
+    rect(x-width/2, badgeY, width, 18, '#10191fe8');
     ctx.fillStyle = event === 'defeat' ? '#f39b94' : event === 'victory' ? '#caf58a' : '#d1dcd8';
-    ctx.fillText(badge, x, a.y-34);
+    ctx.fillText(badge, x, badgeY+13);
   }
 }
 for(let j=0;j<16;j++){let x=(j*173+Math.sin(t*.5+j)*15)%1000,y=(j*79+t*7)%660;rect(x,y,2,2,'#b4d78350')}rect(0,626,1000,34,'#1f302d');for(let j=0;j<25;j++){rect(j*43,622,37,8,'#354636');rect(j*43+8,618,12,7,'#43563c')}}
