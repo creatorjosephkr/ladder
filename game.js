@@ -6,6 +6,40 @@ const START_INTERVAL = 5;
 let allArrivedAt = null;
 function random(n){const a=new Uint32Array(1),limit=Math.floor(4294967296/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%n}
 function laneX(i){return 115+i*770/(names.length-1)}
+let arcadeCredit = 0;
+function insertCoin() {
+  if ($('arcadeScreen').hidden || arcadeCredit > 0) return;
+  arcadeCredit = 1;
+  initAudio();
+  const volume = .13 * +$('fxVolume').value / 100;
+  tone(988, .1, 'square', volume);
+  tone(1319, .22, 'square', volume, .1);
+  $('credits').textContent = '01';
+  $('coinPrompt').textContent = 'PRESS START';
+  $('arcadeStart').disabled = false;
+  $('insertCoin').disabled = true;
+  $('arcadeStart').focus();
+}
+function enterArcade() {
+  if (arcadeCredit < 1 || $('arcadeScreen').hidden) return;
+  arcadeCredit--;
+  $('credits').textContent = '00';
+  $('arcadeStart').disabled = true;
+  fx('win');
+  $('arcadeScreen').hidden = true;
+  $('gameScreen').hidden = false;
+  $('count').focus({preventScroll:true});
+}
+$('insertCoin').onclick = insertCoin;
+$('arcadeStart').onclick = enterArcade;
+$('arcadeScreen').addEventListener('keydown', event => {
+  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key.toLowerCase() === 'c') { event.preventDefault(); insertCoin(); }
+  if (event.key === 'Enter' && event.target.tagName !== 'BUTTON') { event.preventDefault(); enterArcade(); }
+});
+// Keep keyboard shortcuts available before the first click.
+$('arcadeScreen').tabIndex = -1;
+$('arcadeScreen').focus({preventScroll:true});
 function save(){try{localStorage.setItem('ladder-settings',JSON.stringify({names,prizes:$('prizes').value,duplicate:$('duplicate').checked,music:$('musicVolume').value,fx:$('fxVolume').value}))}catch{}}
 try{const s=JSON.parse(localStorage.getItem('ladder-settings'));if(s&&Array.isArray(s.names)&&s.names.length>=2&&s.names.length<=12){names=s.names.map((n,i)=>String(n).slice(0,14)||`용사 ${i+1}`);$('count').value=names.length;$('prizes').value=Math.min(30,Math.max(1,Number(s.prizes)||2));$('duplicate').checked=!!s.duplicate;$('musicVolume').value=s.music??25;$('fxVolume').value=s.fx??50}}catch{}
 function renderNames(){if(state==='done'){state='ready';$('results').hidden=true;$('ready').hidden=false;$('status').textContent='출발 준비';$('round').textContent='THE MOSSY DUNGEON';$('seed').textContent='5초 간격 출발'}const root=$('names');root.replaceChildren();names.forEach((name,i)=>{const label=document.createElement('label');label.className='name';const dot=document.createElement('i');dot.style.background=colors[i];const input=document.createElement('input');input.value=name;input.maxLength=14;input.setAttribute('aria-label',`참가자 ${i+1} 이름`);input.addEventListener('input',()=>{names[i]=input.value;save()});label.append(dot,input);root.append(label)});$('prizes').max=$('duplicate').checked?30:names.length;if(+$('prizes').value>+$('prizes').max)$('prizes').value=$('prizes').max;generate()}
@@ -203,7 +237,7 @@ function frame(time) {
   const dt = last ? Math.max(0, (time-last)/1000) : 0;
   last = time;
   if (state === 'running') advanceSimulation(dt);
-  draw(time/1000);
+  if (!$('gameScreen').hidden) draw(time/1000);
   requestAnimationFrame(frame);
 }
 renderNames();requestAnimationFrame(frame);
