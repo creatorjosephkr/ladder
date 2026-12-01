@@ -73,6 +73,8 @@ aside .result-actions .start{width:100%;justify-content:center;gap:10px;padding:
 .roster-help{color:var(--muted);font-size:12px;line-height:1.65;margin:8px 0 14px}
 .roster-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:16px 0 10px}
 .roster-toolbar strong{font-size:12px;margin-right:auto}.roster-toolbar .quiet{font-size:12px;padding:7px 8px;border:1px solid var(--line)}
+.roster-toolbar .quiet.danger{color:#f0a3a3;border-color:#5b383c}
+.roster-toolbar .quiet.danger:hover:not(:disabled){background:#332024;color:#ffd0d0;border-color:#7d494f}
 .names{grid-template-columns:1fr;max-height:320px;gap:6px}
 .name{gap:10px;padding:10px;border:1px solid #303b37}
 .name.waiting{border-color:transparent;background:#12161c}

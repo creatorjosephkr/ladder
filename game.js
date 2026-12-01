@@ -113,6 +113,7 @@ function updateRosterCounts(){
  $('prizes').value=Math.max(1,Math.min(+$('prizes').value||1,+$('prizes').max));
  $('waitingCount').max=MAX_ROSTER-selected;
  $('addWaiting').disabled=state==='running'||roster.length>=MAX_ROSTER;
+ $('clearRoster').disabled=state==='running'||roster.length===0;
 }
 function renderNames(){
  const root=$('names');root.replaceChildren();
@@ -140,6 +141,12 @@ function refreshRoster(){
  renderNames();prepareGame();save();
 }
 function setAllSelected(selected){if(state==='running')return;roster.forEach(p=>p.selected=selected);refreshRoster()}
+function clearRoster(){
+ if(state==='running'||!roster.length)return;
+ if(typeof window?.confirm==='function'&&!window.confirm('전체 명단을 삭제할까요?'))return;
+ roster=[];
+ refreshRoster();
+}
 function changeWaitingCount(value){
  if(state==='running')return;
  const selected=roster.filter(p=>p.selected).length;
@@ -159,6 +166,7 @@ function excludeRoundWinners(){
 }
 $('selectAll').onclick=()=>setAllSelected(true);
 $('deselectAll').onclick=()=>setAllSelected(false);
+$('clearRoster').onclick=clearRoster;
 $('waitingCount').onchange=e=>changeWaitingCount(e.target.value);
 $('addWaiting').onclick=()=>changeWaitingCount(roster.filter(p=>!p.selected).length+1);
 $('prizes').onchange=()=>{updateRosterCounts();save();prepareGame()};
